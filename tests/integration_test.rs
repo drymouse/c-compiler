@@ -1,18 +1,20 @@
 use c_compiler::compile::compile;
 use std::{
-    io::Write,
-    process::{Command, Stdio},
+    hash::Hasher, io::Write, process::{Command, Stdio}
 };
 
+use std::hash::{DefaultHasher, Hash};
+
 fn exec(input: &str) -> Result<i32, &'static str> {
-    let asm = compile(input).map_err(
-        |_| "cannot complie"
-    )?;
+    let mut hasher = DefaultHasher::new();
+    let asm = compile(input).map_err(|_| "cannot complie")?;
     // .expect(&format!("failed to compile {}", input));
     // eprintln!("complile: {}", asm);
+    input.hash(&mut hasher);
+    let filename = format!("./test{:016x}", hasher.finish());
     let mut com = Command::new("gcc")
         .current_dir("./tests")
-        .args(&["-xassembler", "-o", "test", "-"])
+        .args(&["-xassembler", "-static", "-o", &filename, "-"])
         .stdin(Stdio::piped())
         .spawn()
         .map_err(|_| "failed to exec")?;
@@ -29,7 +31,7 @@ fn exec(input: &str) -> Result<i32, &'static str> {
     }
     com.wait().map_err(|_| "wait")?;
     // eprintln!("gcc end");
-    let test_exec = Command::new("./test")
+    let test_exec = Command::new(&filename)
         .current_dir("tests")
         .output()
         .map_err(|_| "failed to exec test")?;
@@ -41,7 +43,7 @@ fn exec(input: &str) -> Result<i32, &'static str> {
 }
 
 fn exec_cmp_expected(input: &str, expected: i32) -> Result<(), ()> {
-    eprintln!("test:\tinput: {}", input);
+    eprintln!("test:\tinput: {:?}", input);
     if let Ok(code) = exec(input) {
         if code == expected {
             return Ok(());
@@ -67,5 +69,4 @@ fn test_an_interger() {
     exec_cmp_expected("0", 0).unwrap();
     exec_cmp_expected("42", 42).unwrap();
     exec_cmp_expected("255", 255).unwrap();
-
 }

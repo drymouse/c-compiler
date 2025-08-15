@@ -1,4 +1,4 @@
 /target
 
 /tests/asm*
-/tests/test
+/tests/test*
